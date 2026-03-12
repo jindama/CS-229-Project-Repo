@@ -1,5 +1,5 @@
 # %% [markdown]
-# # Gamblet Oracle — Solver Comparison
+# # Gamblet Oracle --- Solver Comparison
 #
 # Validates the trained oracle across multiple coefficient functions.
 # For each coefficient:
@@ -33,7 +33,7 @@ try:
     HAS_AMG = True
 except ImportError:
     HAS_AMG = False
-    print("pyamg not available — AMG baseline will be skipped")
+    print("pyamg not available --- AMG baseline will be skipped")
 
 device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
 print(f'device: {device}')
@@ -145,36 +145,77 @@ def pullback_patch(solver, patch):
     }
 
 
-def oracle_predict_basis(oracle, solver, k, patches, b_func, n_basis, device):
-    """Predict all basis functions at one level using the oracle."""
+def oracle_predict_basis(oracle, solver, k, patches, b_func, n_basis, device,
+                         batch_size=64):
+    """
+    Predict all basis functions at one level using the oracle.
+    Batches across basis functions that share the same (Nx, Ny) grid shape.
+
+    Returns a sparse CSC matrix (n_basis, n_finest).
+    """
     n_finest = solver.nodes.shape[0]
     meas_global = solver.levels[k]['node_indices']
 
-    rows, cols, vals = [], [], []
+    # Precompute all pullback data and group by (nx, ny)
+    pb_data = []
     for i in range(n_basis):
         patch = patches[i]
         pb    = pullback_patch(solver, patch)
-
         meas_local_in_global = np.searchsorted(meas_global, pb['meas_idx'])
         b_full  = b_func(i)
         b_local = b_full[meas_local_in_global].astype(np.float32)
-
         nx = patch['fx_max'] - patch['fx_min'] + 1
         ny = patch['fy_max'] - patch['fy_min'] + 1
+        pb_data.append({
+            'idx': i, 'pb': pb, 'b_local': b_local, 'nx': nx, 'ny': ny,
+            'dof_idx': pb['dof_idx'],
+        })
 
-        K_quad_t = torch.from_numpy(pb['K_quad']).to(device)
-        p_t      = torch.from_numpy(pb['p_hat']).to(device)
-        b_t      = torch.from_numpy(b_local).to(device)
-        x_t      = torch.from_numpy(pb['x_hat']).to(device)
+    # Group by (nx, ny)
+    shape_groups = {}
+    for d in pb_data:
+        key = (d['nx'], d['ny'])
+        shape_groups.setdefault(key, []).append(d)
 
-        with torch.no_grad():
-            u_pred = oracle.linear_solve(K_quad_t, p_t, b_t, x_t, nx, ny).cpu().numpy()
+    rows, cols, vals = [], [], []
 
-        dof_idx = pb['dof_idx']
-        nz = np.nonzero(u_pred)[0]
-        rows.extend([i] * len(nz))
-        cols.extend(dof_idx[nz].tolist())
-        vals.extend(u_pred[nz].tolist())
+    for (nx, ny), group in shape_groups.items():
+        n_q = nx * ny
+        n_k = group[0]['pb']['p_hat'].shape[0]
+
+        for batch_start in range(0, len(group), batch_size):
+            batch_items = group[batch_start:batch_start + batch_size]
+            B = len(batch_items)
+
+            # Stack into batch tensors
+            K_quad_b = torch.zeros(B, n_q, 5, device=device)
+            p_b      = torch.zeros(B, n_k, 2, device=device)
+            b_b      = torch.zeros(B, n_k,    device=device)
+            x_b      = torch.zeros(B, n_q, 2, device=device)
+
+            for bi, d in enumerate(batch_items):
+                nq_i = d['pb']['K_quad'].shape[0]
+                nk_i = d['pb']['p_hat'].shape[0]
+                K_quad_b[bi, :nq_i] = torch.from_numpy(d['pb']['K_quad'])
+                p_b[bi, :nk_i]      = torch.from_numpy(d['pb']['p_hat'])
+                b_b[bi, :nk_i]      = torch.from_numpy(d['b_local'])
+                x_b[bi, :nq_i]      = torch.from_numpy(d['pb']['x_hat'])
+
+            # Batched oracle call
+            with torch.no_grad():
+                u_pred_b = oracle.linear_solve(
+                    K_quad_b, p_b, b_b, x_b, nx, ny
+                ).cpu().numpy()                            # (B, n_q)
+
+            # Assemble into sparse matrix
+            for bi, d in enumerate(batch_items):
+                nq_i = d['pb']['K_quad'].shape[0]
+                u_pred = u_pred_b[bi, :nq_i]
+                dof_idx = d['dof_idx']
+                nz = np.nonzero(u_pred)[0]
+                rows.extend([d['idx']] * len(nz))
+                cols.extend(dof_idx[nz].tolist())
+                vals.extend(u_pred[nz].tolist())
 
     return sp.csc_matrix((vals, (rows, cols)), shape=(n_basis, n_finest))
 
@@ -185,13 +226,7 @@ def build_oracle_solver(coeff_func, oracle, device):
         bounds=(0.0, 1.0, 0.0, 1.0),
         coarse_res=COARSE_RES, levels=LEVELS,
         coeff=coeff_func, scalar_coeff=False,
-        localization_radius=LOCALIZATION_RADIUS,
-        n_jobs: int = -1,
-        use_cg: bool = True,
-        cg_tol: float = 1e-10,
-        cg_maxiter: int = 20,
-        sparse_B_matvec: bool = True,
-        n_cutoff = 800
+        localization_radius=LOCALIZATION_RADIUS, n_jobs=-1,
     )
     solver.build()
     A = solver.levels[-1]['A']

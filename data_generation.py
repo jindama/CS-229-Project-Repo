@@ -1,5 +1,5 @@
 # %% [markdown]
-# # Gamblet Oracle — Data Generation (Reference Version)
+# # Gamblet Oracle ---- Data Generation (Reference Version)
 #
 # Generates training data from localized gamblet hierarchies for
 # $-\nabla \cdot (K \nabla u) = 0$ with various coefficient functions $K$.
@@ -43,7 +43,7 @@ def identity_coeff(x, y):
     return K
 
 def anisotropic_coeff(x, y):
-    """K = diag(1, 4) — strong anisotropy."""
+    """K = diag(1, 4) ---- strong anisotropy."""
     n = len(x)
     K = np.zeros((n, 2, 2), dtype=np.float64)
     K[:, 0, 0] = 1.0
@@ -51,7 +51,7 @@ def anisotropic_coeff(x, y):
     return K
 
 def varying_coeff(x, y):
-    """K = (2 + sin(2*pi*x)*sin(2*pi*y)) * I — smooth spatial variation."""
+    """K = (2 + sin(2*pi*x)*sin(2*pi*y)) * I ---- smooth spatial variation."""
     n = len(x)
     a = 2.0 + np.sin(2 * np.pi * x) * np.sin(2 * np.pi * y)
     K = np.zeros((n, 2, 2), dtype=np.float64)
@@ -60,7 +60,7 @@ def varying_coeff(x, y):
     return K
 
 def rotated_aniso_coeff(x, y):
-    """K = R(theta) diag(1, 10) R(theta)^T with theta = pi*x — rotating anisotropy."""
+    """K = R(theta) diag(1, 10) R(theta)^T with theta = pi*x ---- rotating anisotropy."""
     n = len(x)
     theta = np.pi * x
     c, s = np.cos(theta), np.sin(theta)
@@ -343,7 +343,7 @@ for col, (k, data) in enumerate(sorted(level_data.items())):
     plt.colorbar(cf, ax=ax_phys, shrink=0.85)
     ax_phys.scatter(p_phys[:, 0], p_phys[:, 1], c='k', s=15, zorder=3, alpha=0.5)
     ax_phys.set_aspect('equal')
-    ax_phys.set_title(f'Level {k} — physical domain', fontsize=9)
+    ax_phys.set_title(f'Level {k} ---- physical domain', fontsize=9)
 
     # --- Reference domain (after pullback) ---
     ax_ref = axes[1, col]
@@ -357,7 +357,7 @@ for col, (k, data) in enumerate(sorted(level_data.items())):
     plt.colorbar(cf, ax=ax_ref, shrink=0.85)
     ax_ref.scatter(ps[:, 0], ps[:, 1], c='k', s=15, zorder=3, alpha=0.5)
     ax_ref.set_aspect('equal')
-    ax_ref.set_title(f'Level {k} — reference [0,1]²', fontsize=9)
+    ax_ref.set_title(f'Level {k} ---- reference [0,1]^2', fontsize=9)
 
     # --- Constraint values ---
     b = data['bs'][idx, :nk]

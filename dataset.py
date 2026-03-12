@@ -1,10 +1,9 @@
 """
-dataset.py  —  Gamblet Oracle dataset (reference version)
+dataset.py  ---  Gamblet Oracle dataset (reference version)
 
-Simplified dataset for the reference oracle.  No PyG, no ragged arrays.
+Simplified dataset for the reference oracle. 
 Data is grouped by level so that all samples within a level have the same
 DOF count, constraint count, and grid structure, enabling standard batched
-DataLoader with no custom collation.
 
 Per-sample fields (padded to max within level)
 -----------------------------------------------
@@ -47,7 +46,7 @@ Q1 FEM gradient on uniform grid
 --------------------------------
 For the energy-norm loss, gradients are computed directly on the uniform
 N_Q x N_Q grid using Q1 basis function interpolation.  No element
-connectivity or Jacobian arrays needed — the grid spacing h = 1/(N_Q-1)
+connectivity or Jacobian arrays needed --- the grid spacing h = 1/(N_Q-1)
 is the same for every sample within a level.
 """
 
@@ -60,7 +59,7 @@ import torch
 from torch.utils.data import Dataset, DataLoader
 
 
-# ── Q1 FEM gradient on uniform grid ──────────────────────────────────────────
+# --- Q1 FEM gradient on uniform grid ---------------------------------------------------------------
 
 def q1_fem_gradient_rect(u: torch.Tensor, Nx: int, Ny: int) -> torch.Tensor:
     """
@@ -172,7 +171,7 @@ def energy_loss_single(v: torch.Tensor,
     return (pointwise * w).sum()
 
 
-# ── Dataset ────────────────────────────────────────────────────────────────────
+# --- Dataset -------------------------------------------------------------------
 
 class GambletLevelDataset(Dataset):
     """
@@ -244,7 +243,7 @@ class GambletLevelDataset(Dataset):
                 f"max_nq={self.us.shape[1]}, max_nk={self.ps.shape[1]})")
 
 
-# ── Multi-level dataset wrapper ───────────────────────────────────────────────
+# --- Multi-level dataset wrapper -------------------------------------------------------------------
 
 class GambletDataset:
     """

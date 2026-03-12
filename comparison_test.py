@@ -1,5 +1,5 @@
 # %% [markdown]
-# # Gamblet Oracle — Solver Comparison
+# # Gamblet Oracle --- Solver Comparison
 #
 # Validates the trained oracle across multiple coefficient functions.
 # For each coefficient:
@@ -33,7 +33,7 @@ try:
     HAS_AMG = True
 except ImportError:
     HAS_AMG = False
-    print("pyamg not available — AMG baseline will be skipped")
+    print("pyamg not available --- AMG baseline will be skipped")
 
 device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
 print(f'device: {device}')

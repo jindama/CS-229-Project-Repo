@@ -1,5 +1,5 @@
 """
-oracle.py  —  Gamblet Oracle (reference version, batched)
+oracle.py  ---  Gamblet Oracle (reference version, batched)
 
 All operations support a leading batch dimension B.
 Interpolated convolutions operate on the input DOF grid directly.
@@ -19,7 +19,7 @@ import torch.nn as nn
 import torch.nn.functional as F
 
 
-# ── Configuration ──────────────────────────────────────────────────────────────
+# ---- Configuration -----------------------------------------------------------------------
 
 @dataclass
 class OracleConfig:
@@ -35,7 +35,7 @@ class OracleConfig:
     device       : str   = 'cuda' if torch.cuda.is_available() else 'cpu'
 
 
-# ── Interpolated convolution (batched) ─────────────────────────────────────────
+# ---- Interpolated convolution (batched) ----------------------------------------------------------------------------------
 
 class InterpConv2d(nn.Module):
     """
@@ -100,7 +100,7 @@ class InterpConvLayer(nn.Module):
         return h + self.residual(x)
 
 
-# ── K encoder ──────────────────────────────────────────────────────────────────
+# ---- K encoder -------------------------------------------------------------------------------
 
 class KEncoder(nn.Module):
     """(B, n_q, 5) K_quad + grid dims -> (B, d, Ny, Nx) feature field."""
@@ -129,7 +129,7 @@ class KEncoder(nn.Module):
         return feat
 
 
-# ── K_hat-polar coordinates (batched) ──────────────────────────────────────────
+# ---- K_hat-polar coordinates (batched) ------------------------------------------------------------------------------------
 
 def khat_polar_batched(x, x_center, K_hat):
     """
@@ -156,7 +156,7 @@ def khat_polar_batched(x, x_center, K_hat):
     return r, theta
 
 
-# ── Radial prior (batched) ─────────────────────────────────────────────────────
+# ---- Radial prior (batched) -----------------------------------------------------
 
 class RadialPrior(nn.Module):
     def __init__(self, config: OracleConfig):
@@ -207,7 +207,7 @@ class RadialPrior(nn.Module):
         return out
 
 
-# ── Decoder (batched) ──────────────────────────────────────────────────────────
+# ---- Decoder (batched) ---------------------------------------------------------------
 
 class Decoder(nn.Module):
     """(B, d+2, Ny, Nx) -> (B, Ny, Nx)"""
@@ -230,7 +230,7 @@ class Decoder(nn.Module):
         return self.head(x).squeeze(1)         # (B, Ny, Nx)
 
 
-# ── Helpers (batched) ──────────────────────────────────────────────────────────
+# ---- Helpers (batched) ---------------------------------------------------------------
 
 def constraint_basis_batched(p, x, r):
     """
@@ -279,7 +279,7 @@ def scatter_to_grid_batched(positions, values, Nx, Ny):
     return out / wsum.clamp(min=1e-8)
 
 
-# ── Core oracle (batched) ─────────────────────────────────────────────────────
+# ---- Core oracle (batched) -----------------------------------------------------
 
 class GambletOracle(nn.Module):
     """
